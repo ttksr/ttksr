@@ -466,16 +466,32 @@ def scene(name, w, h, place, titles, scale, say, small, words):
     svg(name, w, h, 'A lock opens, then six tools. ' + alt, draw, css)
 
 
-# ---------- the picture of the account: the face of the lock ----------
+# ---------- the picture of the account: an eye, and its pupil is a keyhole ----------
 
 def avatar():
-    u, o = 128, 250; pts = []
-    for a in span(0, TAU, .0185): pts.append((o + 1.55 * u * math.cos(a), o + 1.55 * u * math.sin(a), 2.4, 1))
-    for r in span(.5, 1.45, .105):
-        for a in span(0, TAU, .105 / r):
-            x, y = r * math.cos(a), r * math.sin(a); X, Y = x / 1.75, y / 1.75
-            if not (-.70 < Y < .60 and abs(X - bend(Y)) < wide(Y) + .06): pts.append((o + x * u, o - y * u, 1.9, .5))
-    for x, y in keyway(.022): pts.append((o + x * 1.75 * u, o - y * 1.75 * u, 2.6, 1))
+    o, W2, H2, iris, step = 250, 184, 118, 96, 7.6
+    lid = lambda x: H2 * max(0, 1 - (x / W2) ** 2) ** .9
+    def hole(x, y): return math.hypot(x, y + 20) < 27 or (3.8 < y < 47.5 and abs(x) < 12.7 + (y - 3.8) * .236)
+    def light(x, y):
+        if abs(y) > lid(x) - 8 or hole(x / 1.35, (y - 5) / 1.2 + 5): return 0
+        r = math.hypot(x, y)
+        if r < iris - 4: return .45 + .55 * abs(math.sin(math.atan2(y, x) * 9))
+        return 0 if r < iris + 10 else .1
+    def along(path, gap, size):  # dots at even distances on a line
+        left = 0
+        for p, q in zip(path, path[1:]):
+            d = math.dist(p, q)
+            while left < d: yield o + p[0] + (q[0] - p[0]) * left / d, o + p[1] + (q[1] - p[1]) * left / d, size, 1; left += gap
+            left -= d
+    arc = lambda r, a, b, y=0: [(r * math.cos(a + (b - a) * i / 240), y + r * math.sin(a + (b - a) * i / 240)) for i in range(241)]
+    pts = [*along(arc(199, 0, TAU), 3.7, 2.4), *along(arc(iris, 0, TAU), 5.5, 2.6)]
+    for side in (-1, 1): pts += along([(x, side * lid(x)) for x in range(-W2, W2 + 1, 2)], 5.5, 3)
+    neck = math.radians(62)
+    pts += along(arc(27, math.pi - neck, TAU + neck, -20) + [(23, 47.5), (-23, 47.5), (-12.7, 3.8)], 5, 2.4)
+    for i in range(-25, 26):
+        for j in range(-25, 26):
+            l = light(i * step, j * step)
+            if l: pts.append((o + i * step, o + j * step, step * (.13 + .3 * l), .2 + .8 * l))
     (HERE / 'avatar.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500"><rect width="500" height="500"/>'
                                      + ink(THEMES['dark'], points(pts)) + '</svg>\n')
 
