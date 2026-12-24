@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Draws the picture of the README, in points, dark and light, wide and for phones: python3 tools/draw.py
 
-A lock opens once, then the tools stand where it was: attack, defence, then the ones that are coming.
-When a row is out, take its name out of SOON.
+A lock opens once, then the tools stand where it was: attack, defence, then the ones that are coming, small and without their sentence.
 To rename a tool or change its sentence: TOOLS. To change its drawing: the function of the same name.
 Texts are turned into outlines, because GitHub loads no font inside a picture.
 Needs: pip install uharfbuzz fonttools brotli pillow
@@ -29,13 +28,13 @@ TOOLS = {'attack': [('mire', 'Three doors to try.', 'Mire', ''),
          'defence': [('vigie', '2 strangers aboard.', 'Vigie', ''),
                      ('judas', 'Someone believes they got in.', 'Judas', ''),
                      ('prunelle', 'An SSH key was added.', 'Prunelle', '')],
-         'support': [('goupil', 'It remembers every command.', 'Goupil', ''),
-                     ('ariane', 'The script says whoami.', 'Ariane', ''),
-                     ('appeau', 'Two heard it. One missed.', 'Appeau', '')],
-         'investigation': [('trame', 'One thread stands out.', 'Trame', ''),
-                           ('ambre', 'Frozen before shutdown.', 'Ambre', ''),
-                           ('limier', 'They came in at 03:12.', 'Limier', '')]}
-SOON, COMING = {'support', 'investigation'}, 'coming soon'
+         'next': [('goupil', 'It remembers every command.', 'Goupil', ''),
+                  ('ariane', 'The script says whoami.', 'Ariane', ''),
+                  ('appeau', 'Two heard it. One missed.', 'Appeau', ''),
+                  ('trame', 'One thread stands out.', 'Trame', ''),
+                  ('ambre', 'Frozen before shutdown.', 'Ambre', ''),
+                  ('limier', 'They came in at 03:12.', 'Limier', '')]}
+SOON, COMING = {'next'}, 'coming soon'
 OPENED = 'You’re in.'
 
 # ---------- tools ----------
@@ -592,9 +591,9 @@ def opening(w, h, size, pitch):
     return own('q', body + f'<g class="dive">{piece}</g>', css.replace('infinite', '1 both'))
 
 
-def scene(name, w, h, screen, place, titles, scale, say, small, words):
-    """place(row, rank): the middle and the top of a tool. titles: where the names of the rows are written. screen: the height the lock opens in."""
-    cut = 6.3; first, css = opening(w, screen, *words)
+def scene(name, w, h, place, titles, say, small, words):
+    """place(row, rank): the middle, the top and the scale of a tool. titles: where the names of the rows are written."""
+    cut = 6.3; first, css = opening(w, h, *words)
     css += (f'.first{{visibility:hidden;animation:first {cut}s step-end 1 both}}@keyframes first{{0%{{visibility:visible}}100%{{visibility:hidden}}}}'
             '.cell{animation:cell .5s ease-out both}@keyframes cell{from{opacity:0}}')
     for key, (_, style) in ART.items(): css += own(f'{key}_', '', style)[1]
@@ -606,13 +605,15 @@ def scene(name, w, h, screen, place, titles, scale, say, small, words):
             if side in SOON: t += MONO.write(COMING, end, y + 4.5, small, c['fg'], 0, 'end'); end -= len(COMING) * ch + 12
             t += (f'<path d="M{start:.0f} {y}H{end:.0f}" stroke="{c["low"]}" opacity=".35"/>' if end > start + 8 else '') + '</g>'
             for q, (key, says, title, note) in enumerate(tools):
-                x, y = place(r, q); ch = small * .6; left = x - (len(title) + (2 + len(note) if note else 0)) * ch / 2; foot = y + TALL * scale
+                x, y, scale = place(r, q); ch = small * .6; left = x - (len(title) + (2 + len(note) if note else 0)) * ch / 2; foot = y + TALL * scale
+                line = '' if side in SOON else BOLD.write(says, x, foot + say * 1.52, say, c['fg'], -.02, 'middle')
+                foot += (say * 1.52 if line else 0) + small * 1.75
                 t += (f'<g class="cell" style="animation-delay:{cut + .1 + r * .45 + q * .13:.2f}s">'
                       + ink(c, f'<g transform="translate({x - W / 2 * scale:.1f} {y}) scale({scale})">{own(f"{key}_", ART[key][0](c), "")[0]}</g>')
-                      + BOLD.write(says, x, foot + say * 1.52, say, c['fg'], -.02, 'middle') + MONO.write(title, left, foot + say * 1.52 + small * 1.75, small, c['mid' if note else 'fg'])
-                      + (MONO.write(note, left + (len(title) + 2) * ch, foot + say * 1.52 + small * 1.75, small, c['low']) if note else '') + '</g>')
+                      + line + MONO.write(title, left, foot, small, c['mid' if note else 'fg'])
+                      + (MONO.write(note, left + (len(title) + 2) * ch, foot, small, c['low']) if note else '') + '</g>')
         return t
-    alt = ' '.join(f'{side.capitalize()}{f" ({COMING})" if side in SOON else ""}: ' + ', '.join(f'{t[2]} “{t[1]}”' for t in tools) + '.' for side, tools in TOOLS.items())
+    alt = ' '.join(f'{side.capitalize()}{f" ({COMING})" if side in SOON else ""}: ' + ', '.join(t[2] if side in SOON else f'{t[2]} “{t[1]}”' for t in tools) + '.' for side, tools in TOOLS.items())
     svg(name, w, h, 'A lock opens, then twelve tools. ' + alt, draw, css)
 
 
@@ -647,9 +648,9 @@ if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
     for side in TOOLS.values():
         for tool in side: globals()[tool[0]]()
-    scene('profile', 906, 1066, 526, lambda r, q: (167 + q * 286, 44 + r * 270), [(24, 23 + r * 270, 882) for r in range(4)], .6, 20.5, 13, (118, 6.4))
-    # on a phone: two columns, the attack on the left, the defence on the right, and what is coming below
-    scene('profile-phone', 420, 1176, 596, lambda r, q: (107 + r % 2 * 206, 40 + r // 2 * 580 + q * 186),
-          [(14 + r % 2 * 206, 20 + r // 2 * 580, 200 + r % 2 * 206) for r in range(4)], .45, 14, 11, (78, 4.6))
+    scene('profile', 906, 700, lambda r, q: (94 + q * 143.6, 588, .31) if r == 2 else (167 + q * 286, 44 + r * 270, .6), [(24, 23 + r * 270, 882) for r in range(3)], 20.5, 13, (118, 6.4))
+    # on a phone: two columns, the attack on the left, the defence on the right, and what is coming below, three by three
+    scene('profile-phone', 420, 828, lambda r, q: (78 + q % 3 * 132, 620 + q // 3 * 104, .29) if r == 2 else (107 + r * 206, 40 + q * 186, .45),
+          [(14, 20, 200), (220, 20, 406), (14, 600, 406)], 14, 11, (78, 4.6))
     avatar()
     print(*(f'{p.stat().st_size // 1024:4d} KB  {p.name}' for p in sorted(OUT.glob('*.svg'))), sep='\n')
