@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Draws the picture of the README, in points, dark and light, wide and for phones: python3 tools/draw.py
 
-A lock opens once, then six tools stand where it was: the attack above, the defence below.
+A lock opens once, then the tools stand where it was: attack, defence, then the ones that are coming.
+When a row is out, take its name out of SOON.
 To rename a tool or change its sentence: TOOLS. To change its drawing: the function of the same name.
 Texts are turned into outlines, because GitHub loads no font inside a picture.
 Needs: pip install uharfbuzz fonttools brotli pillow
@@ -27,7 +28,14 @@ TOOLS = {'attack': [('mire', 'Three doors to try.', 'Mire', ''),
                     ('cairn', 'Two steps to root.', 'Cairn', '')],
          'defence': [('vigie', '2 strangers aboard.', 'Vigie', ''),
                      ('judas', 'Someone believes they got in.', 'Judas', ''),
-                     ('prunelle', 'An SSH key was added.', 'Prunelle', '')]}
+                     ('prunelle', 'An SSH key was added.', 'Prunelle', '')],
+         'support': [('goupil', 'It remembers every command.', 'Goupil', ''),
+                     ('ariane', 'The script says whoami.', 'Ariane', ''),
+                     ('appeau', 'Two heard it. One missed.', 'Appeau', '')],
+         'investigation': [('trame', 'One thread stands out.', 'Trame', ''),
+                           ('ambre', 'Frozen before shutdown.', 'Ambre', ''),
+                           ('limier', 'They came in at 03:12.', 'Limier', '')]}
+SOON, COMING = {'support', 'investigation'}, 'coming soon'
 OPENED = 'You’re in.'
 
 # ---------- tools ----------
@@ -404,6 +412,146 @@ def cairn():  # the stones that mark the way: they settle one by one, then the p
     keep('cairn', dr, css)
 
 
+# ---------- the next six ----------
+
+def oval(cx, cy, rx, ry, a0=0, a1=TAU, n=90):
+    return [(cx + rx * math.cos(a0 + (a1 - a0) * i / n), cy + ry * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+
+
+def stroke(path, gap=4.6, r=1.4, light=1, closed=False):
+    """Dots at even distances on a broken line."""
+    rest = 0; path = [*path, path[0]] if closed else path
+    for p, q in zip(path, path[1:]):
+        d = math.dist(p, q)
+        while rest < d: yield p[0] + (q[0] - p[0]) * rest / d, p[1] + (q[1] - p[1]) * rest / d, r, light; rest += gap
+        rest -= d
+
+
+def zones(shapes, step=4.6):
+    """Shapes painted one over another on a grid: (outline, light, light of the edge or None)."""
+    cells = {}
+    for shape, l, rim in shapes:
+        for (i, j), edge in filled(shape, step).items():
+            cells[i, j] = rim if edge and rim is not None else l((i + .5) * step, (j + .5) * step) if callable(l) else l
+    return [((i + .5) * step, (j + .5) * step, step * (.13 + .25 * l), .16 + .84 * l) for (i, j), l in cells.items() if l > .02]
+
+
+def tilted(x, y, a):  # a small plane, turned, around a point
+    return lambda u, v: (x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a))
+
+
+def goupil():  # a fox: an ear turns, the eyes look around and blink
+    mirror = lambda s: [(W - x, y) for x, y in s]
+    def head(ear):  # how far the tip of the left ear leans out
+        side = lambda e: [(208, 74), (178, 70), (132 - e, 12 + e * .6), (112, 98), (88, 146), (134, 164), (178, 206), (208, 224)]
+        shapes = [(side(ear) + mirror(side(0))[::-1], .42, .95)]
+        for f, e in ((lambda s: s, ear), (mirror, 0)):
+            shapes += [(f([(136 - e, 38 + e * .6), (128, 96), (160, 74)]), .05, None),
+                       (f([(90, 146), (136, 140), (176, 160), (196, 196), (208, 222), (178, 206), (134, 164)]), .95, None),
+                       (f([(146, 122), (182, 138), (158, 140)]), 0, None)]
+        nose = [(208 + x, 212 + y, 2.4, 1) for x, y in ((-6, -2), (0, -2), (6, -2), (-3, 3), (3, 3), (0, 7))]
+        return points(zones(shapes + [([(192, 204), (224, 204), (208, 226)], 0, None)]) + nose)
+    css, body = film([head(0), head(13)], [(0, 0), (3.1, 1), (3.3, 0), (3.45, 1), (3.65, 0)], 8, 0)
+    css += ('@keyframes e{0%,14%{transform:none}17%,30%{transform:translateX(-5px)}34%,58%{transform:none}61%,76%{transform:translateX(5px)}80%,100%{transform:none}}.e{animation:e 8s ease-in-out infinite}'
+            '@keyframes l{0%,49%{opacity:1}50%{opacity:0}52%,54%{opacity:1}55%{opacity:0}57%,100%{opacity:1}}.l{animation:l 8s step-end infinite}')
+    keep('goupil', body + f'<g class="e"><g class="l">{points([(160, 133, 2.6, 1), (256, 133, 2.6, 1)])}</g></g>', css)
+
+
+def ariane():  # the thread finds its way out of the maze
+    cx, cy, rings, gaps, walls = 196, 118, [22, 42, 62, 82, 104], [.4, 3.3, 5.4, 2.2, 0], [1.6, 1.0, 4.0, 5.2]
+    at = lambda r, a: (cx + r * math.cos(a), cy + r * math.sin(a))
+    maze, way = [], [(cx, cy)]
+    for r, a in zip(rings, gaps): maze += stroke(oval(cx, cy, r, r, a + 11 / r, a + TAU - 11 / r, 160), 4.2, 1.3, .5)
+    for k, wall in enumerate(walls):
+        a, turn = gaps[k], (gaps[k + 1] - gaps[k]) % TAU
+        if (wall - a) % TAU < turn: turn -= TAU  # the side that meets no wall
+        maze += stroke([at(rings[k] + 3, wall), at(rings[k + 1] - 3, wall)], 4.2, 1.3, .5)
+        way += [at(rings[k], a)] + [at((rings[k] + rings[k + 1]) / 2, a + turn * q / 40) for q in range(41)]
+    thread = list(stroke(way + [at(rings[-1], 0), (352, cy)], 5, 2.1)); out = points(maze + [(cx, cy, 5, 1)])
+    css = '@keyframes g{0%{opacity:0}1%,62%{opacity:1}65%,100%{opacity:0}}.g{animation:g 12s linear infinite both}'
+    for i in range(0, len(thread) + 4, 4):
+        dots = thread[i:i + 4] or [(362, cy, 5, 1)]
+        out += f'<g class="g" style="animation-delay:{.3 + i / len(thread) * 4.2:.2f}s">{points(dots)}</g>'
+    keep('ariane', out, css)
+
+
+def appeau():  # a bird call: it sounds, two of the three watchers answer
+    tube = [(24, 106), (70, 104), (92, 88), (104, 82), (112, 82), (116, 88), (178, 88), (182, 82), (192, 82), (196, 92), (214, 96), (240, 78), (248, 78),
+            (248, 158), (240, 158), (214, 140), (196, 144), (192, 154), (182, 154), (178, 148), (116, 148), (112, 154), (104, 154), (92, 148), (70, 132), (24, 130)]
+    shade = lambda x, y: 1 if 102 < x < 114 or 181 < x < 193 else clamp(.8 - abs(y - 108) / 50, .12, .8)
+    out = points(zones([(tube, shade, .95), ([(128, 86), (166, 86), (150, 112), (128, 112)], 0, 1)]) + list(stroke(oval(108, 184, 16, 27, -1.5, TAU - 1.65), 4.6, 1.2, .6)))
+    css = ('@keyframes s{0%,8%{opacity:0}11%,22%{opacity:1}27%,30%{opacity:0}33%,50%{opacity:1}56%,100%{opacity:0}}.s{animation:s 7s linear infinite both}'
+           '@keyframes h{0%,36%{opacity:0}38%,93%{opacity:1}97%,100%{opacity:0}}.h{animation:h 7s linear infinite both}')
+    for k in range(3): out += f'<g class="s" style="animation-delay:{k * .16:.2f}s">{points(stroke(oval(236, 118, 34 + k * 24, 34 + k * 24, -.62, .62), 5.2, 1.6, .95 - k * .25))}</g>'
+    for k, y in enumerate((50, 118, 186)):
+        out += points(stroke(oval(366, y, 13, 13), 4.2, 1.5, .5))
+        if k < 2: out += f'<g class="h" style="animation-delay:{k * .3:.1f}s">{points([*stroke(oval(366, y, 13, 13), 4.2, 1.5), (366, y, 6.5, 1)])}</g>'
+    keep('appeau', out, css)
+
+
+def trame():  # a loom: the shuttle carries the thread across, and it becomes one more row
+    warp, first, row, bright = [29 + i * 17 for i in range(22)], 108, 15, 13
+    def cloth(j):
+        y = first + j * row
+        for i, x in enumerate(warp):
+            if (i + j) % 2 == 0:
+                for q in span(y + 1, y + row, 4.2): yield from ((x + s, q, 1.5, 1 if i == bright else .42) for s in (-2.6, 2.6))
+        for x in span(20, 398, 4.2):
+            if (round((x - 29) / 17) + j) % 2:
+                yield from ((x, y + 7 + s, 1.5, 1) for s in (-2.6, 2.6)) if j == 3 else [(x, y + 7, 1.5, .7)]
+    bare = points([(x, y, 1.9 if i == bright else 1.2, 1 if i == bright else .45) for i, x in enumerate(warp) for y in span(12, first + row - 2, 4.2)])
+    woven = points([p for j in range(1, 8) for p in cloth(j)]); fresh = points(cloth(0))
+    hull = curve([(94, 86), (130, 74), (170, 74), (206, 86), (170, 98), (130, 98)], closed=True)
+    shuttle = points([*stroke(hull, 4.2, 1.7), *stroke(oval(150, 86, 18, 5), 4.2, 1.3)]); thread = list(stroke([(396, 86), (206, 86)], 4.6, 1.8))
+    css = ('@keyframes u{0%{transform:translateX(190px);opacity:0}5%{transform:translateX(190px);opacity:1}35%,60%{transform:none;opacity:1}66%,100%{transform:none;opacity:0}}.u{animation:u 8s linear infinite both}'
+           '@keyframes d{0%,42%{transform:none;opacity:1}52%{transform:translateY(29px);opacity:1}53%,100%{transform:translateY(29px);opacity:0}}.d{animation:d 8s ease-in infinite both}'
+           '@keyframes n{0%,51%{opacity:0}52%,92%{opacity:1}98%,100%{opacity:0}}.n{animation:n 8s linear infinite both}')
+    line = ''
+    for i in range(0, len(thread), 3):  # each piece shows once the shuttle has passed
+        at = 5 + 30 * (i + 3) / len(thread)
+        css += f'@keyframes t{i}{{0%,{at:.1f}%{{opacity:0}}{at + .1:.1f}%,100%{{opacity:1}}}}.t{i}{{animation:t{i} 8s linear infinite both}}'
+        line += f'<g class="t{i}">{points(thread[i:i + 3])}</g>'
+    shape = 'M' + 'L'.join(f'{x:.0f} {y:.0f}' for x, y in hull[::4]) + 'Z'
+    keep('trame', lambda c: bare + woven + f'<g class="n"><path d="M18 {first - 2}H400v{row}H18Z" fill="{c["bg"]}" stroke="none"/>{fresh}</g><g class="d">{line}</g>'
+         f'<g class="u"><path d="{shape}" fill="{c["bg"]}" stroke="none"/>{shuttle}</g>', css)
+
+
+def ambre():  # a chip still at work, until the amber closes on it: its bits stop there
+    gem = [(150, 14), (270, 8), (342, 70), (330, 172), (262, 226), (142, 222), (78, 160), (88, 62)]
+    core = [(162, 62), (258, 58), (296, 96), (290, 150), (250, 180), (160, 178), (124, 142), (130, 90)]
+    chip = tilted(209, 119, -.12); body = list(stroke([chip(u, v) for u, v in ((-35, -35), (35, -35), (35, 35), (-35, 35))], 3.8, 1.8, 1, True))
+    for v in span(-27, 28, 10.8):
+        for e in (39, 43.5, 48): body += [(*chip(*p), 1.4, .9) for p in ((v, -e), (v, e), (-e, v), (e, v))]
+    R = random.Random(6)
+    bits = [points([(*chip(-16 + i * 6.4, -16 + j * 6.4), 2.4, 1 if R.random() < .5 else .35) for i in range(6) for j in range(6)]) for _ in range(5)]
+    css, busy = film(bits, [(k * .22, k % 5) for k in range(15)], 10, 4)  # the fifteenth holds
+    stone = points([*stroke(gem, 4.4, 1.6, 1, True), *stroke(core, 4.6, 1.1, .5, True)] + [p for a, b in zip(gem, core) for p in stroke([a, b], 4.6, 1.1, .55)])
+    css += '@keyframes a{0%,26%{opacity:0;transform:scale(1.12)}31%,92%{opacity:1;transform:none}97%,100%{opacity:0;transform:none}}.a{transform-origin:209px 119px;animation:a 10s ease-out infinite both}'
+    shine = ''
+    for k in range(8):  # a light goes round the facets
+        face = [gem[k], gem[(k + 1) % 8], core[(k + 1) % 8], core[k]]; dots = points([(x, y, 1.1, 1) for x, y, _, _ in zones([(face, 1, None)], 6.2)])
+        css += f'@keyframes r{k}{{0%,{36 + k * 5}%{{opacity:.3}}{40 + k * 5}%{{opacity:.8}}{47 + k * 5}%,100%{{opacity:.3}}}}.r{k}{{opacity:.3;animation:r{k} 10s linear infinite}}'
+        shine += f'<g class="r{k}">{dots}</g>'
+    keep('ambre', points(body) + busy + f'<g class="a">{stone}{shine}</g>', css)
+
+
+def limier():  # a bloodhound: the steps come back one by one
+    loop = lambda *k: curve(k, closed=True)
+    dog = loop((132, 58), (164, 38), (204, 42), (226, 64), (262, 82), (300, 96), (314, 108), (308, 124), (294, 132), (292, 156), (268, 170), (240, 162), (222, 176), (214, 206), (214, 232), (84, 232), (90, 170), (104, 104))
+    ear = loop((140, 66), (168, 70), (186, 104), (192, 156), (180, 200), (156, 210), (134, 186), (126, 136), (128, 92))
+    nose = loop((292, 94), (314, 102), (314, 116), (298, 120), (290, 108))
+    out = [p for p in zones([(dog, .3, .95), (ear, .7, 1), (nose, 1, 1)]) if math.dist(p[:2], (224, 86)) > 8]
+    out += stroke(curve([(292, 130), (270, 138), (244, 140), (230, 132)]), 4.4, 1.4, .9); out += stroke(curve([(210, 76), (222, 72), (234, 78)]), 4, 1.3, .9)
+    css = ('@keyframes g{0%{opacity:0}3%,60%{opacity:1}66%,100%{opacity:0}}.g{animation:g 9s linear infinite both}'
+           '@keyframes l{0%,40%{opacity:1}41%{opacity:0}43%,100%{opacity:1}}.l{animation:l 9s step-end infinite}')
+    body = points(out) + f'<g class="l">{points([(224, 86, 2.6, 1)])}</g>'
+    for n, (x, y) in enumerate([(256, 212), (298, 188), (340, 212), (382, 188)]):
+        foot = tilted(x, y, -.1)
+        sole = [(*foot(i * 3, j * 3), 1.3, 1 - n * .17) for i in range(-7, 7) for j in range(-3, 4) if ((i * 3 - 7) / 12.5) ** 2 + (j * 3 / 7.5) ** 2 < 1 or ((i * 3 + 15) / 6) ** 2 + (j * 3 / 6) ** 2 < 1]
+        body += f'<g class="g" style="animation-delay:{.6 + n * .6:.1f}s">{points(sole)}</g>'
+    keep('limier', body, css)
+
+
 # ---------- the whole picture ----------
 
 font = TTFont(HERE / 'fonts' / 'host-grotesk-latin-wght-normal.woff2'); font.flavor = None
@@ -444,17 +592,19 @@ def opening(w, h, size, pitch):
     return own('q', body + f'<g class="dive">{piece}</g>', css.replace('infinite', '1 both'))
 
 
-def scene(name, w, h, place, titles, scale, say, small, words):
-    """place(row, rank): the middle and the top of a tool. titles: where the names of the two rows are written."""
-    cut = 6.3; first, css = opening(w, h, *words)
+def scene(name, w, h, screen, place, titles, scale, say, small, words):
+    """place(row, rank): the middle and the top of a tool. titles: where the names of the rows are written. screen: the height the lock opens in."""
+    cut = 6.3; first, css = opening(w, screen, *words)
     css += (f'.first{{visibility:hidden;animation:first {cut}s step-end 1 both}}@keyframes first{{0%{{visibility:visible}}100%{{visibility:hidden}}}}'
             '.cell{animation:cell .5s ease-out both}@keyframes cell{from{opacity:0}}')
     for key, (_, style) in ART.items(): css += own(f'{key}_', '', style)[1]
     def draw(c):
         t = f'<g class="first">{ink(c, first)}</g>'
         for r, (side, tools) in enumerate(TOOLS.items()):
-            x, y, end = titles[r]; t += (f'<g class="cell" style="animation-delay:{cut + r * .45:.2f}s">{MONO.write(side, x, y + 4.5, small, c["low"])}'
-                                         f'<path d="M{x + len(side) * small * .6 + 12:.0f} {y}H{end}" stroke="{c["low"]}" opacity=".35"/></g>')
+            x, y, end = titles[r]; ch = small * .6; start = x + len(side) * ch + 12
+            t += f'<g class="cell" style="animation-delay:{cut + r * .45:.2f}s">{MONO.write(side, x, y + 4.5, small, c["low"])}'
+            if side in SOON: t += MONO.write(COMING, end, y + 4.5, small, c['fg'], 0, 'end'); end -= len(COMING) * ch + 12
+            t += (f'<path d="M{start:.0f} {y}H{end:.0f}" stroke="{c["low"]}" opacity=".35"/>' if end > start + 8 else '') + '</g>'
             for q, (key, says, title, note) in enumerate(tools):
                 x, y = place(r, q); ch = small * .6; left = x - (len(title) + (2 + len(note) if note else 0)) * ch / 2; foot = y + TALL * scale
                 t += (f'<g class="cell" style="animation-delay:{cut + .1 + r * .45 + q * .13:.2f}s">'
@@ -462,8 +612,8 @@ def scene(name, w, h, place, titles, scale, say, small, words):
                       + BOLD.write(says, x, foot + say * 1.52, say, c['fg'], -.02, 'middle') + MONO.write(title, left, foot + say * 1.52 + small * 1.75, small, c['mid' if note else 'fg'])
                       + (MONO.write(note, left + (len(title) + 2) * ch, foot + say * 1.52 + small * 1.75, small, c['low']) if note else '') + '</g>')
         return t
-    alt = ' '.join(f'{side.capitalize()}: ' + ', '.join(f'{t[2]} “{t[1]}”' for t in tools) + '.' for side, tools in TOOLS.items())
-    svg(name, w, h, 'A lock opens, then six tools. ' + alt, draw, css)
+    alt = ' '.join(f'{side.capitalize()}{f" ({COMING})" if side in SOON else ""}: ' + ', '.join(f'{t[2]} “{t[1]}”' for t in tools) + '.' for side, tools in TOOLS.items())
+    svg(name, w, h, 'A lock opens, then twelve tools. ' + alt, draw, css)
 
 
 # ---------- the picture of the account: Janus, one head and two faces, one solid and one hollow ----------
@@ -497,8 +647,9 @@ if __name__ == '__main__':
     OUT.mkdir(exist_ok=True)
     for side in TOOLS.values():
         for tool in side: globals()[tool[0]]()
-    scene('profile', 906, 526, lambda r, q: (167 + q * 286, 44 + r * 270), [(24, 23, 882), (24, 293, 882)], .6, 20.5, 13, (118, 6.4))
-    # on a phone: two columns, the attack on the left, the defence on the right
-    scene('profile-phone', 420, 596, lambda r, q: (107 + r * 206, 40 + q * 186), [(14, 20, 200), (220, 20, 406)], .45, 14, 11, (78, 4.6))
+    scene('profile', 906, 1066, 526, lambda r, q: (167 + q * 286, 44 + r * 270), [(24, 23 + r * 270, 882) for r in range(4)], .6, 20.5, 13, (118, 6.4))
+    # on a phone: two columns, the attack on the left, the defence on the right, and what is coming below
+    scene('profile-phone', 420, 1176, 596, lambda r, q: (107 + r % 2 * 206, 40 + r // 2 * 580 + q * 186),
+          [(14 + r % 2 * 206, 20 + r // 2 * 580, 200 + r % 2 * 206) for r in range(4)], .45, 14, 11, (78, 4.6))
     avatar()
     print(*(f'{p.stat().st_size // 1024:4d} KB  {p.name}' for p in sorted(OUT.glob('*.svg'))), sep='\n')
